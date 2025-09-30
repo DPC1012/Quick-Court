@@ -1,0 +1,150 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  OWNER
+  ADMIN
+}
+
+enum VenueStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+model User {
+  id           String    @id @default(uuid())
+  fullName     String
+  email        String    @unique
+  passwordHash String
+  avatarUrl    String?
+  role         Role      @default(USER)
+  isVerified   Boolean   @default(false)
+
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  venues       Venue[]       @relation("OwnerVenues")
+  bookings     Booking[]
+  reviews      Review[]
+  reports      Report[]      @relation("ReporterReports")
+}
+
+model OTP {
+  id        String   @id @default(uuid())
+  email     String
+  code      String   // hashed if you want security
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Venue {
+  id          String       @id @default(uuid())
+  owner       User         @relation("OwnerVenues", fields: [ownerId], references: [id])
+  ownerId     String
+  name        String
+  description String?   
+  address     String
+  city        String
+  venueType   String       // e.g., "Indoor", "Outdoor"
+  amenities   String[]     // array of strings
+  photos      String[]     // array of URLs
+  status      VenueStatus  @default(PENDING)
+  rating      Float?       // avg rating (computed periodically)
+
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  courts      Court[]
+  reviews     Review[]
+  bookings    Booking[] 
+}
+
+model Court {
+  id            String     @id @default(uuid())
+  venue         Venue      @relation(fields: [venueId], references: [id])
+  venueId       String
+  name          String
+  sportType     String     // "Badminton", "Football", etc.
+  pricePerHour  Float
+  operatingFrom Int        // e.g. 6 (6 AM)
+  operatingTo   Int        // e.g. 22 (10 PM)
+
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  availability  Availability[]
+  bookings      Booking[]
+}
+
+model Availability {
+  id         String   @id @default(uuid())
+  court      Court    @relation(fields: [courtId], references: [id])
+  courtId    String
+  date       DateTime
+  startTime  DateTime
+  endTime    DateTime
+  isBlocked  Boolean  @default(false)
+
+  createdAt  DateTime @default(now())
+}
+
+model Booking {
+  id         String        @id @default(uuid())
+  user       User          @relation(fields: [userId], references: [id])
+  userId     String
+  court      Court         @relation(fields: [courtId], references: [id])
+  courtId    String
+  venue      Venue         @relation(fields: [venueId], references: [id])
+  venueId    String
+  startAt    DateTime
+  endAt      DateTime
+  totalPrice Float
+  status     BookingStatus @default(CONFIRMED)
+
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  venue     Venue    @relation(fields: [venueId], references: [id])
+  venueId   String
+  rating    Int      // 1–5
+  comment   String?
+  createdAt DateTime @default(now())
+}
+
+model Report {
+  id          String   @id @default(uuid())
+  reporter    User     @relation("ReporterReports", fields: [reporterId], references: [id])
+  reporterId  String
+  targetType  String   // "USER", "VENUE", "COURT"
+  targetId    String   // id of the target
+  reason      String
+  status      String   @default("PENDING")
+  adminNote   String?
+  createdAt   DateTime @default(now())
+}
+
